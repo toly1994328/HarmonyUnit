@@ -7,10 +7,36 @@ export function pageBuilder() {
   MeritRecordPage()
 }
 
+class MeritRecordSource implements IDataSource {
+  private records: MeritRecord[] = [];
+  private listeners: Set<DataChangeListener> = new Set<DataChangeListener>();
+
+  totalCount(): number {
+    return this.records.length;
+  }
+
+  getData(index: number): MeritRecord {
+    return this.records[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.add(listener);
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.delete(listener);
+  }
+
+  setRecords(records: MeritRecord[]): void {
+    this.records = records;
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+}
+
 @Component
 export struct MeritRecordPage {
   @Consume('NavPathStack') pageStack: NavPathStack;
-  @State records: MeritRecord[] = []
+  private records: MeritRecordSource = new MeritRecordSource();
 
   @Builder
   title() {
@@ -39,11 +65,11 @@ export struct MeritRecordPage {
           titleSlot: this.title
         })
         List() {
-          ForEach(this.records, (record: MeritRecord) => {
+          LazyForEach(this.records, (record: MeritRecord) => {
             ListItem() {
               MeritRecordItem({ record })
             }
-          }, (item: MeritRecord) => `${item.timestamp}`,)
+          }, (item: MeritRecord) => `${item.timestamp}`)
         }
       }.height('100%').backgroundColor('#fafafa')
     }.onReady((ctx) => this.findParam(ctx)).hideTitleBar(true)
@@ -51,7 +77,7 @@ export struct MeritRecordPage {
   }
 
   findParam(context: NavDestinationContext): void {
-    this.records = context.pathInfo.param as MeritRecord[];
+    this.records.setRecords(context.pathInfo.param as MeritRecord[]);
   }
 }
 
